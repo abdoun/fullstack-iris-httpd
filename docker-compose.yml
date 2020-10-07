@@ -1,0 +1,32 @@
+version: '3'
+services:
+
+  iris:
+    build:
+      context: ./iris
+      dockerfile: dockerfile
+    container_name: iris_database
+    ports:
+     - "52773:52773"
+     - "51773:51773"
+    entrypoint: 
+      - /iris-main
+      - -k
+      - /external/iris.key
+    volumes:
+      - ./iris:/external
+    networks: 
+      - backend
+
+  webserver:
+    build:
+      context: ./webserver
+      dockerfile: dockerfile
+    depends_on:
+      - "iris"
+    container_name: web_server
+    ports:
+      - "80:80"
+    networks: 
+      - default
+      - backend
