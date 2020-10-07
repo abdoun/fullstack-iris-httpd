@@ -24,6 +24,3 @@ services:
     container_name: web_server
     ports:
       - "80:80"
-    networks: 
-      - default
-      - backend
