@@ -8,7 +8,6 @@ services:
      # cpuset: "0-7"
     volumes:
       - /home/iris-database:/durable
-     # Change /home/user1 to your directory
     environment:
      - ISC_DATA_DIRECTORY=/durable
     ports:
