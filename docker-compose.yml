@@ -12,8 +12,8 @@ services:
     environment:
      - ISC_DATA_DIRECTORY=/durable
     ports:
-     - 9094:52773
-     - 9093:51773
+     - 9092:52773
+     - 9091:51773
    
   webserver:
     build:
