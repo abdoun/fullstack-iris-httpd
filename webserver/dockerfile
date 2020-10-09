@@ -1,4 +1,4 @@
-FROM docker.iscinternal.com/intersystems/iris:2018.1.1-stable
+FROM store/intersystems/iris-community:2020.3.0.221.0
 
 FROM httpd
 COPY ./conf/httpd.conf /usr/local/apache2/conf/httpd.conf
