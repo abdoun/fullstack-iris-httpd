@@ -12,7 +12,7 @@ services:
      - ISC_DATA_DIRECTORY=/durable
     ports:
      - 9092:52773
-     - 9091:51773
+     - 9091:1972
    
   webserver:
     build:
