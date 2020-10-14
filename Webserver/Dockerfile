@@ -18,3 +18,4 @@ RUN apt-get update \
     && apt-get install -y mc \
     && apt-get -y install nano
 #USER daemon
+USER ${ISC_PACKAGE_MGRUSER}
