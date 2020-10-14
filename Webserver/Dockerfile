@@ -7,15 +7,22 @@ COPY --from=0 ./usr/irissys/csp/bin /opt/cspgateway/bin/
 COPY ./csp/CSP.ini /opt/cspgateway/bin/CSP.ini
 COPY ./csp/CSP.log /opt/cspgateway/bin/CSP.log
 
-#RUN chmod -R 777 /opt/cspgateway
-
 
 #Here is where you'd copy your application files in
 COPY ./html/ /usr/local/apache2/htdocs/
+
+COPY ./ssl/server.csr /usr/local/apache2/conf/server.csr
+COPY ./ssl/server.key /usr/local/apache2/conf/server.key
+COPY ./conf/httpd-ssl.conf /usr/local/apache2/conf/extra/httpd-ssl.conf
 
 USER root
 RUN apt-get update \
     && apt-get install -y mc \
     && apt-get -y install nano
-#USER daemon
+
+
+WORKDIR /opt/cspgateway
+RUN chown ${ISC_PACKAGE_MGRUSER}:${ISC_PACKAGE_IRISGROUP} /opt/cspgateway
+RUN chmod -R 755 /opt/cspgateway
+
 USER ${ISC_PACKAGE_MGRUSER}
