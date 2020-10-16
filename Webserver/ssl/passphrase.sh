@@ -1,2 +1,2 @@
 #!/bin/sh
-echo "2020#ssl"
+echo "lx-pag-idev012020#ssl"
