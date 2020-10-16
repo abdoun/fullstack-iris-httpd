@@ -12,7 +12,7 @@ COPY ./csp/CSP.log /opt/cspgateway/bin/CSP.log
 COPY ./html/ /usr/local/apache2/htdocs/
 
 #RUN chmod -R 777 /usr/local/apache2/conf/
-COPY ./ssl/server.csr /usr/local/apache2/conf/server.csr
+COPY ./ssl/server.crt /usr/local/apache2/conf/server.crt
 COPY ./ssl/server.key /usr/local/apache2/conf/server.key
 #RUN chmod -R 755 /usr/local/apache2/conf/
 COPY ./conf/httpd-ssl.conf /usr/local/apache2/conf/extra/httpd-ssl.conf
