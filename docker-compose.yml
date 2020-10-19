@@ -7,6 +7,8 @@ services:
       dockerfile: Dockerfile
     init: true
     restart: always
+    volumes:
+      - /home/durable:/durable
     environment:
      - ISC_DATA_DIRECTORY=/durable
     ports:
