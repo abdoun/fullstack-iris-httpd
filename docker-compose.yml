@@ -11,7 +11,7 @@ services:
       - /home/durable:/durable
     environment:
      - ISC_DATA_DIRECTORY=/durable
-     - ISC_CPF_MERGE_FILE=/Iris/merge.cpf
+     - ISC_CPF_MERGE_FILE=/durable/iris.cpf
     ports:
      - 9092:52773
      - 9091:1972
