@@ -27,9 +27,9 @@ RUN apt-get update \
     && apt-get install -y mc \
     && apt-get -y install nano
 
-
-WORKDIR /opt/cspgateway
-RUN chown ${ISC_PACKAGE_MGRUSER}:${ISC_PACKAGE_IRISGROUP} /opt/cspgateway
-RUN chmod -R 777 /opt/cspgateway
-
 USER ${ISC_PACKAGE_MGRUSER}
+WORKDIR /opt/cspgateway/bin/
+RUN chown ${ISC_PACKAGE_MGRUSER}:${ISC_PACKAGE_IRISGROUP} /opt/cspgateway/bin/CSP.ini
+
+RUN chmod go+w /opt/cspgateway/bin/CSP.ini
+
