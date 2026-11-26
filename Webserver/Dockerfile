@@ -1,4 +1,4 @@
-FROM containers.intersystems.com/intersystems/iris-community:2020.3.0.221.0
+FROM containers.intersystems.com/intersystems/iris-community:2026.3
 #FROM containers.intersystems.com/intersystems/webgateway:2020.3.0.221.0
 #FROM containers.intersystems.com/intersystems/webgateway:2020.2.0.211.0
 

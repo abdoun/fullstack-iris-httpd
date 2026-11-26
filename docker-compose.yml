@@ -6,6 +6,7 @@ services:
       context: ./Iris
       dockerfile: Dockerfile
     init: true
+    cpuset: "0-1"
     restart: always
     volumes:
       - /home/durable:/durable
@@ -22,5 +23,5 @@ services:
       dockerfile: Dockerfile
     container_name: Webserver
     ports:
-      - "80:80"
+      - "8087:80"
       - "443:443"
