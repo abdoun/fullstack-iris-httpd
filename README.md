@@ -67,15 +67,17 @@ They declare classes in the `User` package (for example `Class User.Meals ...`),
 
 ## Updating the Angular app
 
-The static app under `Webserver/html/lunch-order/` is built from the separate repository at `/home/abdullah/Projects/lunchorder` (Angular 10). After changing that source, rebuild with Node 14 and copy the output here:
+The static app under `Webserver/html/lunch-order/` is built from the sibling `../lunchorder` repository (Angular 10). After changing that source, rebuild with Node 14 and copy the output here:
 
 ```bash
-docker run --rm -v /home/abdullah/Projects/lunchorder:/app -w /app node:14 npm ci
-docker run --rm -v /home/abdullah/Projects/lunchorder:/app -w /app node:14 \
+ANGULAR="$(cd .. && pwd)/lunchorder"
+
+docker run --rm -v "$ANGULAR:/app" -w /app node:14 npm ci
+docker run --rm -v "$ANGULAR:/app" -w /app node:14 \
   npm run build -- --prod --base-href /lunch-order/
 
 find Webserver/html/lunch-order -maxdepth 1 -type f ! -name '.htaccess' -delete
-cp -a /home/abdullah/Projects/lunchorder/dist/lunch-order/. Webserver/html/lunch-order/
+cp -a "$ANGULAR/dist/lunch-order/." Webserver/html/lunch-order/
 docker compose up -d --build webserver
 ```
 
