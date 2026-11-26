@@ -65,12 +65,28 @@ Example files already included:
 
 They declare classes in the `User` package (for example `Class User.Meals ...`), which matches the `USER` namespace. The dispatch class is detected automatically by reading the `Class` line of `OrdersRestApi.cls`, so packages are supported. Re-run `docker compose up -d` after changing any class.
 
+## Updating the Angular app
+
+The static app under `Webserver/html/lunch-order/` is built from the separate repository at `/home/abdullah/Projects/lunchorder` (Angular 10). After changing that source, rebuild with Node 14 and copy the output here:
+
+```bash
+docker run --rm -v /home/abdullah/Projects/lunchorder:/app -w /app node:14 npm ci
+docker run --rm -v /home/abdullah/Projects/lunchorder:/app -w /app node:14 \
+  npm run build -- --prod --base-href /lunch-order/
+
+find Webserver/html/lunch-order -maxdepth 1 -type f ! -name '.htaccess' -delete
+cp -a /home/abdullah/Projects/lunchorder/dist/lunch-order/. Webserver/html/lunch-order/
+docker compose up -d --build webserver
+```
+
+The app uses a relative API base (`/api/lunchorder`) and stores the JWT in `localStorage`. Unauthenticated users are redirected to `/lunch-order/login`.
+
 ## Access
 
 | URL | Description |
 | --- | --- |
 | <http://localhost:8087/> | Redirects to `/lunch-order/` |
-| <http://localhost:8087/lunch-order/> | Angular Lunch Order application |
+| <http://localhost:8087/lunch-order/> | Angular Lunch Order application (redirects to `/login` when signed out) |
 | <http://localhost:8087/api/lunchorder/test> | REST smoke test (`Hello, Test!`) |
 | <http://localhost:9092/csp/sys/UtilHome.csp> | IRIS Management Portal (also reachable through port 8087) |
 
@@ -86,6 +102,7 @@ IRIS requires a password change at first login.
 The gateway maps `/api/lunchorder` to the IRIS web application registered by the startup script. Routes are defined in `Iris/cls/OrdersRestApi.cls`:
 
 ```
+POST   /api/lunchorder/login          (public, returns a JWT)
 GET    /api/lunchorder/test
 GET    /api/lunchorder/meals          GET    /api/lunchorder/meal/:id
 POST   /api/lunchorder/newmeal        PUT    /api/lunchorder/meal/:id
@@ -98,13 +115,77 @@ POST   /api/lunchorder/neworder       PUT    /api/lunchorder/order/:id
 DELETE /api/lunchorder/order/:id
 ```
 
+All routes except `/login` require `Authorization: Bearer <token>`. The default app user (`abd` / `123`) is created by the startup script; tokens expire after one hour. The signing secret comes from the `JWT_SECRET` environment variable in `docker-compose.yml`.
+
+### curl examples
+
+Base URL:
+
+```bash
+API=http://localhost:8087/api/lunchorder
+```
+
+Login and store the token:
+
+```bash
+TOKEN=$(curl -sS -H 'Content-Type: application/json' \
+  -d '{"username":"abd","password":"123"}' \
+  "$API/login" | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+AUTH="Authorization: Bearer $TOKEN"
+```
+
+Smoke test:
+
+```bash
+curl -sS -H "$AUTH" "$API/test"
+# Hello, Test!
+```
+
+Create data:
+
+```bash
+curl -sS -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"Name":"Alice Demo","Username":"alice","Password":"alice123"}' \
+  "$API/newperson"
+
+curl -sS -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"MealNo":1,"Name":"Pizza Margherita","Price":9.5}' \
+  "$API/newmeal"
+
+# Person and Meal are the numeric IDs returned by the calls above / by the list endpoints
+curl -sS -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"Date":"2026-11-26","Person":9,"Meal":1,"MealSize":1,"MealPrice":9.5,"MealDressing":"none","PaidMethod":1}' \
+  "$API/neworder"
+```
+
+Read data:
+
+```bash
+curl -sS -H "$AUTH" "$API/persons"
+curl -sS -H "$AUTH" "$API/meals"
+curl -sS -H "$AUTH" "$API/orders"
+curl -sS -H "$AUTH" "$API/meal/1"
+```
+
+Update and delete:
+
+```bash
+curl -sS -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"Name":"Alice Updated","Username":"alice","Password":"alice123"}' \
+  "$API/person/9"
+
+curl -sS -X DELETE -H "$AUTH" "$API/order/1"
+```
+
+Without a token these calls return `401`; with an expired or tampered token they also return `401`.
+
 ## Configuration notes
 
 - **Persistent data:** `/home/durable` on the host is mounted at `/durable` in the Iris container. It must be writable by UID/GID `51773` (`irisowner`). On a fresh host, run `docker run --rm -v /home/durable:/durable alpine chown -R 51773:51773 /durable` once.
 - **CSP gateway:** `Webserver/csp/CSP.ini` points at `iris:1972` (the Docker network name and internal SuperServer port), not at a physical host.
 - **Angular routing:** `Webserver/html/lunch-order/.htaccess` is the SPA fallback. Apache enables `AllowOverride` only for `/lunch-order` and redirects the site root with `RedirectMatch 301 ^/$ /lunch-order/`.
 - **TLS:** `Webserver/conf/httpd-ssl.conf` uses `@SECLEVEL=0` because the bundled certificate key is 1024-bit. Replace the certificate with a 2048-bit one and remove that flag for production.
-- **Security:** REST calls are unauthenticated via `UnknownUser` + `LunchOrderRole`. This is intended for a local exercise. Use real authentication and least-privilege roles before exposing the service.
+- **Security:** `/login` is public and issues an HS256 JWT signed with `JWT_SECRET`. Every other REST route requires `Authorization: Bearer <token>`. Request handling still runs as `UnknownUser`, which has `LunchOrderRole` plus SQL grants on `SQLUser.Persons`, `Meals`, and `Orders`. This is intended for a local exercise; use real authentication and least-privilege roles before exposing the service.
 
 ## Repository layout
 
@@ -130,4 +211,5 @@ DELETE /api/lunchorder/order/:id
 - Check automatic import: `docker compose logs iris | grep '>>>'`
 - Verify classes: open the Management Portal → System Explorer → Classes, namespace `USER`.
 - Verify the REST app: Management Portal → System Administration → Security → Applications → Web Applications → `/api/lunchorder`.
-- If `http://localhost:8087/api/lunchorder/test` returns 403, check that `UnknownUser` has `LunchOrderRole`.
+- If API calls return `401`, obtain a token from `/login` and send it as `Authorization: Bearer <token>`.
+- If calls with a valid token return an empty list or `SQLCODE -99`, check that `UnknownUser` has `LunchOrderRole` and the SQL grants applied by `init.isc.template`.
