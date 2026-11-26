@@ -12,6 +12,88 @@ Parameter CONVERTINPUTSTREAM = 1;
 /// The default response charset is utf-8
 Parameter CHARSET = "utf-8";
 
+ClassMethod GetSecret() As %String
+{
+	Set secret=##class(%SYSTEM.Util).GetEnviron("JWT_SECRET")
+	If secret="" Set secret="change-this-secret"
+	Quit secret
+}
+
+ClassMethod B64Url(data As %String) As %String
+{
+	Set encoded=##class(%SYSTEM.Encryption).Base64Encode(data)
+	Set encoded=$translate(encoded,"+/","-_")
+	Quit $piece(encoded,"=",1)
+}
+
+ClassMethod UnB64Url(data As %String) As %String
+{
+	Set len=$length(data)
+	Set padded=$translate(data,"-_","+/")
+	Set padded=padded_$select(len#4=2:"==",len#4=3:"=",1:"")
+	Quit ##class(%SYSTEM.Encryption).Base64Decode(padded)
+}
+
+ClassMethod Sign(header As %String, claims As %String) As %String
+{
+	Set input=..B64Url(header)_"."_..B64Url(claims)
+	Set signature=##class(%SYSTEM.Encryption).HMACSHA(256,input,..GetSecret())
+	Quit input_"."_..B64Url(signature)
+}
+
+ClassMethod ValidateToken(auth As %String) As %Boolean
+{
+	If $extract(auth,1,7)'="Bearer " Quit 0
+	Set token=$extract(auth,8,$length(auth))
+	If $length(token,".")'=3 Quit 0
+	Set header=$piece(token,".",1),claimsPart=$piece(token,".",2),signature=$piece(token,".",3)
+	Set expected=..B64Url(##class(%SYSTEM.Encryption).HMACSHA(256,header_"."_claimsPart,..GetSecret()))
+	If signature'=expected Quit 0
+	Set valid=0
+	Try {
+		Set claims=##class(%DynamicObject).%FromJSON(..UnB64Url(claimsPart))
+		If claims.%Get("exp") >= $ZDATETIME($ZTIMESTAMP,-2) Set valid=1
+	}
+	Catch {
+		Set valid=0
+	}
+	Quit valid
+}
+
+/// Runs before every REST route. /login is public, everything else needs a JWT.
+ClassMethod OnPreDispatch(pUrl As %String, pMethod As %String, Output pContinue As %Boolean) As %Status
+{
+	Set pContinue=1
+	If pUrl="/login" Quit $$$OK
+	If '..ValidateToken($get(%request.CgiEnvs("HTTP_AUTHORIZATION"))) {
+		Set %response.Status=401
+		Set pContinue=0
+	}
+	Quit $$$OK
+}
+
+/// POST /login with {"username":"...","password":"..."} -> {"token":"..."}
+ClassMethod Login() As %Status
+{
+	If '..GetJSONFromRequest(.obj) {
+		Set %response.Status=400
+		Write "{""error"":""invalid json""}"
+		Quit $$$OK
+	}
+	Set username=obj.%Get("username"),password=obj.%Get("password")
+	Set user=##class(User.Persons).UsernameIndexOpen(username)
+	If (('$isobject(user)) || (user.Password'=password)) {
+		Set %response.Status=401
+		Write "{""error"":""invalid credentials""}"
+		Quit $$$OK
+	}
+	Set now=$ZDATETIME($ZTIMESTAMP,-2)
+	Set claims={"sub":(username),"iat":(now),"exp":(now+3600)}
+	Set token=..Sign("{\""alg\"":\""HS256\"",\""typ\"":\""JWT\""}",claims.%ToJSON())
+	Write {"token":(token)}.%ToJSON()
+	Quit $$$OK
+}
+
 ClassMethod Test() As %Status
 {
 	write "Hello, Test!"
@@ -21,6 +103,7 @@ ClassMethod Test() As %Status
 XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 {
 <Routes>
+      <Route Url="/login" Method="POST" Call="Login"/>
       <Route Url="/test" Method="GET" Call="Test"/>
       <Route Url="/meals" Method="GET" Call="GetMeals" /> 
       <Route Url="/meal/:id" Method="GET" Call="GetMeals" /> 

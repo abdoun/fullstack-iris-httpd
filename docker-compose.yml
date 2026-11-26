@@ -15,6 +15,7 @@ services:
     environment:
      - ISC_DATA_DIRECTORY=/durable
      - ISC_CPF_MERGE_FILE=/durable/iris.cpf
+     - JWT_SECRET=change-this-secret
     ports:
      - 9092:52773
      - 9091:1972
@@ -25,6 +26,7 @@ services:
       dockerfile: Dockerfile
     container_name: Webserver
     restart: unless-stopped
+    pull_policy: build
     ports:
       - "8087:80"
       - "8443:443"

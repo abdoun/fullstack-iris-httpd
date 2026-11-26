@@ -26,6 +26,7 @@ set x=##class(Security.Resource).%New() set x.Name="%DB_USER" set x.Permission=3
 set x=##class(Security.Resource).%New() set x.Name="%Service_Object" set x.Permission=4 do r.Resources.Insert(x)
 set x=##class(Security.Resource).%New() set x.Name="%Service_WebGateway" set x.Permission=4 do r.Resources.Insert(x)
 set x=##class(Security.Resource).%New() set x.Name="%Development_SQL" set x.Permission=4 do r.Resources.Insert(x)
+set x=##class(Security.Resource).%New() set x.Name="%Development" set x.Permission=4 do r.Resources.Insert(x)
 set x=##class(Security.Resource).%New() set x.Name="%Service_SQL" set x.Permission=4 do r.Resources.Insert(x)
 set st=r.%Save()
 w !,">>> Role LunchOrderRole: ",$system.Status.GetErrorText(st),!
@@ -33,4 +34,15 @@ set u=##class(Security.Users).%OpenId("unknownuser")
 do u.Roles.Insert("LunchOrderRole")
 set st=u.%Save()
 w !,">>> UnknownUser -> LunchOrderRole: ",$system.Status.GetErrorText(st),!
+zn "USER"
+set p=##class(User.Persons).%New()
+set p.Name="Administrator"
+set p.Username="abd"
+set p.Password="123"
+set st=p.%Save()
+w !,">>> Default app user abd/123: ",$system.Status.GetErrorText(st),!
+set sql=##class(%SQL.Statement).%New()
+set st=sql.%ExecDirect(.sql2,"GRANT SELECT,INSERT,UPDATE,DELETE ON SQLUser.Meals TO UnknownUser") w !,">>> GRANT Meals: ",$system.Status.GetErrorText(st),!
+set st=sql.%ExecDirect(.sql3,"GRANT SELECT,INSERT,UPDATE,DELETE ON SQLUser.Persons TO UnknownUser") w !,">>> GRANT Persons: ",$system.Status.GetErrorText(st),!
+set st=sql.%ExecDirect(.sql4,"GRANT SELECT,INSERT,UPDATE,DELETE ON SQLUser.Orders TO UnknownUser") w !,">>> GRANT Orders: ",$system.Status.GetErrorText(st),!
 h
