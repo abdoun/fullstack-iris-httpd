@@ -23,7 +23,7 @@ Iris container (InterSystems IRIS Community 2026.3)
 | Service | Image | Host ports | Purpose |
 | --- | --- | --- | --- |
 | `iris` | `containers.intersystems.com/intersystems/iris-community:2026.3` | `9091 -> 1972`, `9092 -> 52773` | IRIS database, SuperServer and Management Portal |
-| `webserver` | built from `Webserver/Dockerfile` (`httpd` + CSP gateway binaries copied from the IRIS image) | `8087 -> 80`, `443 -> 443` | Apache serving the Angular app and proxying REST calls to IRIS |
+| `webserver` | built from `Webserver/Dockerfile` (`httpd` + CSP gateway binaries copied from the IRIS image) | `8087 -> 80`, `8443 -> 443` | Apache serving the Angular app and proxying REST calls to IRIS |
 
 ## Quick start
 
