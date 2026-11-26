@@ -25,6 +25,22 @@ Iris container (InterSystems IRIS Community 2026.3)
 | `iris` | `containers.intersystems.com/intersystems/iris-community:2026.3` | `9091 -> 1972`, `9092 -> 52773` | IRIS database, SuperServer and Management Portal |
 | `webserver` | built from `Webserver/Dockerfile` (`httpd` + CSP gateway binaries copied from the IRIS image) | `8087 -> 80`, `8443 -> 443` | Apache serving the Angular app and proxying REST calls to IRIS |
 
+## Requirements
+
+The IRIS image used here (2026.3) requires the **x86-64-v3** CPU level: `AVX`, `AVX2`, `BMI1`, and `BMI2`. That means Intel Haswell / AMD Excavator or newer. The CSP gateway module loaded by Apache comes from the same IRIS image, so an unsupported CPU also kills the Webserver with `SIGILL` (exit 132).
+
+Check the host before starting:
+
+```bash
+for f in avx avx2 bmi1 bmi2; do
+  grep -qw "$f" /proc/cpuinfo && echo "$f: yes" || echo "$f: no"
+done
+```
+
+There is no software workaround: a VM cannot expose instructions the physical CPU lacks. Older IRIS versions (2024.1–2025.2) still require `AVX` + `BMI`; versions before 2024.1 are end-of-life and their Community Edition licenses have expired. For a host that fails this check, use a supported machine or cloud VM and pull the current Community Edition image. The host also needs at least 2 CPUs for the `cpuset: "0-1"` setting.
+
+Community Edition images include a free built-in license valid for about one year after the product version's release, so no license key is needed for a current tag. A free 35-day evaluation key can be requested from the InterSystems WRC/Evaluation Portal; commercial licenses are quote-based through InterSystems sales.
+
 ## Quick start
 
 ```bash
