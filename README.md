@@ -187,7 +187,7 @@ Without a token these calls return `401`; with an expired or tampered token they
 - **CSP gateway:** `Webserver/csp/CSP.ini` points at `iris:1972` (the Docker network name and internal SuperServer port), not at a physical host.
 - **Angular routing:** `Webserver/html/lunch-order/.htaccess` is the SPA fallback. Apache enables `AllowOverride` only for `/lunch-order` and redirects the site root with `RedirectMatch 301 ^/$ /lunch-order/`.
 - **TLS:** `Webserver/conf/httpd-ssl.conf` uses `@SECLEVEL=0` because the bundled certificate key is 1024-bit. Replace the certificate with a 2048-bit one and remove that flag for production.
-- **Security:** `/login` is public and issues an HS256 JWT signed with `JWT_SECRET`. Every other REST route requires `Authorization: Bearer <token>`. Request handling still runs as `UnknownUser`, which has `LunchOrderRole` plus SQL grants on `SQLUser.Persons`, `Meals`, and `Orders`. This is intended for a local exercise; use real authentication and least-privilege roles before exposing the service.
+- **Security:** `/login` is public and issues an HS256 JWT signed with `JWT_SECRET`. Every other REST route requires `Authorization: Bearer <token>`. Passwords in `SQLUser.Persons` are stored as PBKDF2-HMAC-SHA512 (random 16-byte salt, 100000 iterations); legacy plaintext/MD5 values are upgraded to that format on the next successful login. Request handling still runs as `UnknownUser`, which has `LunchOrderRole` plus SQL grants on `SQLUser.Persons`, `Meals`, and `Orders`. This is intended for a local exercise; use real authentication and least-privilege roles before exposing the service.
 
 ## Repository layout
 

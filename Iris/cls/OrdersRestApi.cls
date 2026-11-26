@@ -34,6 +34,25 @@ ClassMethod UnB64Url(data As %String) As %String
 	Quit ##class(%SYSTEM.Encryption).Base64Decode(padded)
 }
 
+/// PBKDF2-HMAC-SHA512 with a random 32-byte salt and 100000 iterations.
+ClassMethod HashPassword(password As %String) As %String
+{
+	Set iterations=100000
+	Set salt=##class(%SYSTEM.Encryption).GenCryptRand(16,1)
+	Set hash=##class(%SYSTEM.Encryption).PBKDF2(password,iterations,salt,32,256)
+	Quit "pbkdf2$"_iterations_"$"_..B64Url(salt)_"$"_..B64Url(hash)
+}
+
+ClassMethod CheckPassword(stored As %String, password As %String) As %Boolean
+{
+	If $piece(stored,"$",1)'="pbkdf2" Quit 0
+	Set iterations=$piece(stored,"$",2)
+	Set salt=..UnB64Url($piece(stored,"$",3))
+	Set expected=$piece(stored,"$",4)
+	Set hash=##class(%SYSTEM.Encryption).PBKDF2(password,iterations,salt,32,256)
+	Quit (..B64Url(hash)=expected)
+}
+
 ClassMethod Sign(header As %String, claims As %String) As %String
 {
 	Set input=..B64Url(header)_"."_..B64Url(claims)
@@ -82,10 +101,21 @@ ClassMethod Login() As %Status
 	}
 	Set username=obj.%Get("username"),password=obj.%Get("password")
 	Set user=##class(User.Persons).UsernameIndexOpen(username)
-	If (('$isobject(user)) || (user.Password'=password)) {
+	If '$isobject(user) {
 		Set %response.Status=401
 		Write "{""error"":""invalid credentials""}"
 		Quit $$$OK
+	}
+	Set stored=user.Password
+	If '..CheckPassword(stored,password) {
+		Set legacyMd5=##class(%SYSTEM.Encryption).Base64Encode(##class(%SYSTEM.Encryption).MD5Hash(password))
+		If ((stored'=password) && (stored'=legacyMd5)) {
+			Set %response.Status=401
+			Write "{""error"":""invalid credentials""}"
+			Quit $$$OK
+		}
+		Set user.Password=..HashPassword(password)
+		Set upgrade=user.%Save()
 	}
 	Set now=$ZDATETIME($ZTIMESTAMP,-2)
 	Set claims={"sub":(username),"iat":(now),"exp":(now+3600)}
@@ -411,7 +441,7 @@ ClassMethod NewPerson() As %Status
 	set newPerson = ##class(User.Persons).%New()
 	Set newPerson.Name = $zconvert(obj.Name,"I","UTF8")
 	Set newPerson.Username = obj.Username
-	Set newPerson.Password = ##class(%SYSTEM.Encryption).Base64Encode(##class(%SYSTEM.Encryption).MD5Hash(obj.Password))
+	Set newPerson.Password = ..HashPassword(obj.Password)
 	
 	
 	Set tSC=newPerson.%Save()
@@ -457,7 +487,7 @@ ClassMethod EditPerson(id As %Integer = 0) As %Status
 	set Person = ##class(User.Persons).%OpenId(id)
 	Set Person.Name = obj.Name
 	Set Person.Username = obj.Username
-	Set Person.Password = ##class(%SYSTEM.Encryption).Base64Encode(##class(%SYSTEM.Encryption).MD5Hash(obj.Password))
+	Set Person.Password = ..HashPassword(obj.Password)
 	
 	set tSC=Person.%Save()
 	if $$$ISERR(tSC) {

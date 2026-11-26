@@ -38,7 +38,7 @@ zn "USER"
 set p=##class(User.Persons).%New()
 set p.Name="Administrator"
 set p.Username="abd"
-set p.Password="123"
+set p.Password=##class(User.OrdersRestApi).HashPassword("123")
 set st=p.%Save()
 w !,">>> Default app user abd/123: ",$system.Status.GetErrorText(st),!
 set sql=##class(%SQL.Statement).%New()
