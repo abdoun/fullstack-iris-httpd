@@ -12,6 +12,9 @@ Parameter CONVERTINPUTSTREAM = 1;
 /// The default response charset is utf-8
 Parameter CHARSET = "utf-8";
 
+/// Username with permission to manage all persons.
+Parameter ADMINUSER = "abd";
+
 ClassMethod GetSecret() As %String
 {
 	Set secret=##class(%SYSTEM.Util).GetEnviron("JWT_SECRET")
@@ -34,7 +37,25 @@ ClassMethod UnB64Url(data As %String) As %String
 	Quit ##class(%SYSTEM.Encryption).Base64Decode(padded)
 }
 
-/// PBKDF2-HMAC-SHA512 with a random 32-byte salt and 100000 iterations.
+/// Subject of the validated JWT attached to the current request.
+ClassMethod CurrentUsername() As %String
+{
+	Set auth=$get(%request.CgiEnvs("HTTP_AUTHORIZATION"))
+	If $extract(auth,1,7)'="Bearer " Quit ""
+	Set token=$extract(auth,8,$length(auth))
+	If $length(token,".")'=3 Quit ""
+	Set username=""
+	Try {
+		Set claims=##class(%DynamicObject).%FromJSON(..UnB64Url($piece(token,".",2)))
+		Set username=claims.%Get("sub")
+	}
+	Catch {
+		Set username=""
+	}
+	Quit username
+}
+
+/// PBKDF2-HMAC-SHA512 with a random 16-byte salt and 100000 iterations.
 ClassMethod HashPassword(password As %String) As %String
 {
 	Set iterations=100000
@@ -437,6 +458,12 @@ ClassMethod NewPerson() As %Status
 	}
 	
 	
+	Set caller=..CurrentUsername()
+	If caller'=..#ADMINUSER {
+		Set %response.Status=403
+		Write "{""error"":""forbidden""}"
+		Quit $$$OK
+	}
 	set output = ""
 	set newPerson = ##class(User.Persons).%New()
 	Set newPerson.Name = $zconvert(obj.Name,"I","UTF8")
@@ -485,6 +512,19 @@ ClassMethod EditPerson(id As %Integer = 0) As %Status
 	
 	set output = ""
 	set Person = ##class(User.Persons).%OpenId(id)
+	Set caller=..CurrentUsername()
+	If caller'=..#ADMINUSER {
+		If (Person.Username'=caller) {
+			Set %response.Status=403
+			Write "{""error"":""forbidden""}"
+			Quit $$$OK
+		}
+		If (obj.Username'=Person.Username) {
+			Set %response.Status=403
+			Write "{""error"":""forbidden: username cannot be changed""}"
+			Quit $$$OK
+		}
+	}
 	Set Person.Name = obj.Name
 	Set Person.Username = obj.Username
 	Set Person.Password = ..HashPassword(obj.Password)
@@ -509,6 +549,15 @@ ClassMethod RemovePerson(id As %Integer = 0) As %Status
 		Set error =  {"Errormessage":"ID not found"}
 		Write error.%ToJSON()
 		Quit $$$OK
+	}
+	Set target=##class(User.Persons).%OpenId(id)
+	Set caller=..CurrentUsername()
+	If caller'=..#ADMINUSER {
+		If (target.Username'=caller) {
+			Set %response.Status=403
+			Write "{""error"":""forbidden""}"
+			Quit $$$OK
+		}
 	}
 	
 	
