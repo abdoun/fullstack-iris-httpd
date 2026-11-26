@@ -1,0 +1,36 @@
+zn "USER"
+w !,">>> Importing classes from /opt/iris-cls ...",!
+do $SYSTEM.OBJ.ImportDir("/opt/iris-cls","*.cls","c",.err,1,.loaded)
+if $data(err)>1 w !,">>> IMPORT ERRORS:",! zw err
+w !,">>> Imported: ",$get(loaded),!
+zn "%SYS"
+set disp="__DISPATCH_CLASS__"
+set app=##class(Security.Applications).%OpenId("/api/lunchorder")
+if '$isobject(app) set app=##class(Security.Applications).%New()
+set app.Name="/api/lunchorder"
+set app.NameSpace="USER"
+set app.DispatchClass=disp
+set app.Type=2
+set app.Enabled=1
+set st=app.%Save()
+w !,">>> REST app /api/lunchorder -> ",disp,": ",$system.Status.GetErrorText(st),!
+set u=##class(Security.Users).%OpenId("unknownuser")
+do u.Roles.Clear()
+set st=u.%Save()
+set old=##class(Security.Roles).%OpenId("lunchorderrole")
+if $isobject(old) do old.%Close() do ##class(Security.Roles).%DeleteId("lunchorderrole")
+set r=##class(Security.Roles).%New()
+set r.Name="LunchOrderRole"
+set r.Description="LunchOrder REST API"
+set x=##class(Security.Resource).%New() set x.Name="%DB_USER" set x.Permission=3 do r.Resources.Insert(x)
+set x=##class(Security.Resource).%New() set x.Name="%Service_Object" set x.Permission=4 do r.Resources.Insert(x)
+set x=##class(Security.Resource).%New() set x.Name="%Service_WebGateway" set x.Permission=4 do r.Resources.Insert(x)
+set x=##class(Security.Resource).%New() set x.Name="%Development_SQL" set x.Permission=4 do r.Resources.Insert(x)
+set x=##class(Security.Resource).%New() set x.Name="%Service_SQL" set x.Permission=4 do r.Resources.Insert(x)
+set st=r.%Save()
+w !,">>> Role LunchOrderRole: ",$system.Status.GetErrorText(st),!
+set u=##class(Security.Users).%OpenId("unknownuser")
+do u.Roles.Insert("LunchOrderRole")
+set st=u.%Save()
+w !,">>> UnknownUser -> LunchOrderRole: ",$system.Status.GetErrorText(st),!
+h

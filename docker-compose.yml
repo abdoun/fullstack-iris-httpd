@@ -8,6 +8,8 @@ services:
     init: true
     cpuset: "0-1"
     restart: always
+    pull_policy: build
+    command: --after /scripts/init.sh
     volumes:
       - /home/durable:/durable
     environment:
